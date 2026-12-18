@@ -1,0 +1,49 @@
+rules_version = '2';
+
+/* ============================================================
+   Firestore Security Rules — সম্প্রীতি খেলাঘর আসর
+   Firebase Console > Firestore Database > Rules-এ পেস্ট করুন।
+   ============================================================ */
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ---- ভিজিটর কাউন্টার (শুধু কাউন্টার ফিল্ড) ---- */
+    match /stats/{docId} {
+      allow read: if true;
+      allow write: if true; // পাবলিক কাউন্টার; পরবর্তীতে Cloud Function দিয়ে আরও নিরাপদ করা যাবে
+    }
+
+    /* ---- নোটিশ: সবাই পড়তে পারবে, কেবল লগইন করা অ্যাডমিন লিখতে/মুছতে পারবে ---- */
+    match /notices/{noticeId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null;
+    }
+
+    /* ---- সদস্য আবেদন: যে কেউ জমা দিতে পারবে, পড়তে/মুছতে কেবল অ্যাডমিন ---- */
+    match /members/{memberId} {
+      allow read, update, delete: if request.auth != null;
+      allow create: if request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() < 200;
+    }
+
+    /* ---- সাময়িকীর লেখা জমা ---- */
+    match /submissions/{subId} {
+      allow read, update, delete: if request.auth != null;
+      allow create: if request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() < 200;
+    }
+
+    /* ---- মতামত: যে কেউ জমা দিতে ও পড়তে পারবে, মুছতে কেবল অ্যাডমিন ---- */
+    match /feedback/{fbId} {
+      allow read: if true;
+      allow create: if request.resource.data.name is string
+                    && request.resource.data.msg is string
+                    && request.resource.data.msg.size() > 0
+                    && request.resource.data.msg.size() < 2000;
+      allow update, delete: if request.auth != null;
+    }
+  }
+}
